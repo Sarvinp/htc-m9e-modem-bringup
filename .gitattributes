@@ -1,0 +1,7 @@
+# The patches must reach every computer byte for byte, with the line ends of MediaTek's files
+* text=auto
+*.patch -text
+*.sh text eol=lf
+*.tsv text eol=lf
+SHA256SUMS text eol=lf
+*.png binary
