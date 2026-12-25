@@ -1,0 +1,19 @@
+Version text of this build
+
+Android shows this text as the baseband version, so it is easy to see that the self-built modem is running.
+
+ make/LCSH6795_LWT_L(LWG).mak  +1 -1
+
+diff --git a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/make/LCSH6795_LWT_L(LWG).mak b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/make/LCSH6795_LWT_L(LWG).mak
+index 7dd6008a6ffc6390235a547526f81f5a6bd20923..4a6b90ddc92a4bab01f21634cc58e2fe53fdc7aa 100644
+--- a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/make/LCSH6795_LWT_L(LWG).mak
++++ b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/make/LCSH6795_LWT_L(LWG).mak
+@@ -144,7 +144,7 @@
+   #   Non-switchable
+ 
+ # ------------------------------ Verno information
+-VERNO = MOLY.LR9.W1423.MD.LWTG.MP.V24
++VERNO = MOLY.LR9.W1423.MD.LWTG.MP.URX01
+ BUILD = BUILD_NO
+ BRANCH = LR9.W1423.MD.LWTG.MP
+ # ------------------------------ System configurations

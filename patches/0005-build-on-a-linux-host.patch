@@ -1,0 +1,226 @@
+Build tools: run on a Linux host
+
+MediaTek's helper programs did not build and run on a current Linux host. The Perl scripts are now loaded with an explicit
+path, because newer Perl versions no longer search the current folder. The host compiler is called with a clean PATH, so that
+it does not pick up the ARM assembler. The NVRAM generator, which includes headers of the modem, gets simple versions of the
+functions and types that exist only on the modem. One inline function that no source file calls is gone.
+
+ interface/service/kal/kal_public_api.h  +49 -33
+ tools/emigenMD.pl  +3 -3
+ tools/emigenSF.pl  +1 -1
+ tools/NVRAMStatistic/nvram_auto_gen.mak  +5 -5
+ tools/NVRAMStatistic/include/nvram_auto_gen.h  +28 -0
+
+diff --git a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/interface/service/kal/kal_public_api.h b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/interface/service/kal/kal_public_api.h
+index 454cfea362c46238253e96336b25caa16d19c779..bf6dba59f66925cabef37211445881df7a157cfc 100644
+--- a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/interface/service/kal/kal_public_api.h
++++ b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/interface/service/kal/kal_public_api.h
+@@ -339,29 +339,52 @@
+ /*******************************************************************************
+  * Category 1 : StdLib-like Function
+  *******************************************************************************/
+-INLINE_MODIFIER INLINE void * kal_mem_cpy(void* dest, const void* src, kal_uint32 size)
+-{
+-    return memcpy ( dest, src, size );
+-}
+ 
+-INLINE_MODIFIER INLINE void * kal_mem_set(void* dest, kal_int32 value, kal_uint32 size)
+-{
+-    return memset ( dest, value, size );
+-}
++   #ifdef NVRAM_AUTO_GEN
++  #include <string.h>
+ 
+-INLINE_MODIFIER INLINE kal_int32 kal_mem_cmp(const void* src1, const void* src2, kal_uint32 size)
+-{
+-    return memcmp ( src1, src2, size );
+-}
++  #define kal_mem_cpy(dest, src, size) memcpy((dest), (src), (size))
++  #define kal_mem_set(dest, value, size) memset((dest), (value), (size))
++  #define kal_mem_cmp(src1, src2, size) memcmp((src1), (src2), (size))
++  #define kal_mem_bwcpy(dest, src, size) memmove((dest), (src), (size))
+ 
+-INLINE_MODIFIER INLINE void * kal_mem_bwcpy(void* dest, const void* src, kal_uint32 size)
+-{
+-    char *destaddr = (char*)dest+(size-1);
+-    char const *srcaddr = (char*)src+(size-1);
+-    while (size-- > 0) *destaddr-- = *srcaddr--;
+-    return destaddr;
+-}
++  static __inline boot_mode_type kal_query_boot_mode(void)
++  {
++      return NORMAL_BOOT;
++     }
+ 
++  static __inline kal_uint32 stack_timer_get_remaining_time(stack_timer_struct *stack_timer)
++  {
++      (void)stack_timer;
++      return 0;
++  }
++
++  #else
++
++  INLINE_MODIFIER INLINE void * kal_mem_cpy(void* dest, const void* src, kal_uint32 size)
++  {
++      return memcpy(dest, src, size);
++  }
++
++  INLINE_MODIFIER INLINE void * kal_mem_set(void* dest, kal_int32 value, kal_uint32 size)
++  {
++      return memset(dest, value, size);
++  }
++
++  INLINE_MODIFIER INLINE kal_int32 kal_mem_cmp(const void* src1, const void* src2, kal_uint32 size)
++  {
++      return memcmp(src1, src2, size);
++  }
++
++  INLINE_MODIFIER INLINE void * kal_mem_bwcpy(void* dest, const void* src, kal_uint32 size)
++  {
++      char *destaddr = (char*)dest+(size-1);
++      char const *srcaddr = (char*)src+(size-1);
++      while (size-- > 0) *destaddr-- = *srcaddr--;
++      return destaddr;
++  }
++  #endif /* NVRAM_AUTO_GEN */
++
+ #if defined(KAL_ON_OSCAR)
+ #define kal_snprintf _snprintf
+ #else
+@@ -632,14 +655,14 @@
+  * SEE ALSO
+  *  boot_mode_type
+  ******************************************************************************/
+-INLINE_MODIFIER INLINE boot_mode_type kal_query_boot_mode(void)
+-{
+-    extern boot_mode_type system_boot_mode;
+-    return system_boot_mode;
+-}
++   #ifndef NVRAM_AUTO_GEN
++  INLINE_MODIFIER INLINE boot_mode_type kal_query_boot_mode(void)
++  {
++      extern boot_mode_type system_boot_mode;
++      return system_boot_mode;
++  }
++  #endif
+ 
+-/* DOM-NOT_FOR_SDK-END */
+-
+ /*******************************************************************************
+  * Category 3 : LISR, HISR and TASK functions
+  *******************************************************************************/
+@@ -3466,14 +3489,7 @@
+  * SEE ALSO
+  *  stack_create_timer stack_start_timer stack_stop_timer
+  ******************************************************************************/
+-INLINE_MODIFIER INLINE kal_uint32 stack_timer_get_remaining_time(stack_timer_struct *stack_timer)
+-{
+-    kal_uint32 remaining = 0;
+ 
+-    stack_timer_status(stack_timer, &remaining);
+-
+-    return remaining;
+-}
+ /*******************************************************************************
+  * <GROUP Functions>
+  *
+diff --git a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/emigenMD.pl b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/emigenMD.pl
+index 0289fbe0f9a94737b24ae3a46ae1672a791bdc5b..718d6cce7720287200e503c9ca1d1bc450ea8570 100644
+--- a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/emigenMD.pl
++++ b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/emigenMD.pl
+@@ -511,9 +511,9 @@
+ my $COMBO_SFI_DEFS_H_OWNER       = "Way Chen(mtk54483)";
+ my $COMBO_NFI_CONFIG_H_OWNER       = "Way Chen(mtk54483)";
+ 
+-require "tools/emigenemi.pl";
+-require "tools/emigenflash.pl";
+-require "tools/emigenSF.pl";
++require "./tools/emigenemi.pl";
++require "./tools/emigenflash.pl";
++require "./tools/emigenSF.pl";
+ 
+ #****************************************************************************
+ # parse makefile
+diff --git a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/emigenSF.pl b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/emigenSF.pl
+index 19030d7c7e9d842be7d128f272b30f37ec4aca94..7f8e2dac956b24486f27df357e76b6dbb1206528 100644
+--- a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/emigenSF.pl
++++ b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/emigenSF.pl
+@@ -1,7 +1,7 @@
+ #!/usr/bin/perl
+ #
+ my $DebugPrint    = 0; # 1 for debug; 0 for non-debug
+-require "tools/emigenMD.pl";
++require "./tools/emigenMD.pl";
+ #****************************************************************************
+ # subroutine:  Lookup_SFI_setting_by_IDX_CLK_BB_REG
+ # input:       MEM_IDX, CLK , PLATFORM , REGISTER
+diff --git a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/NVRAMStatistic/nvram_auto_gen.mak b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/NVRAMStatistic/nvram_auto_gen.mak
+index 729dc7a08ef09a3a7fe430fd85e3eda98dc3417b..745fb55b235c3275ed82113a64cf2bc2a1205645 100644
+--- a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/NVRAMStatistic/nvram_auto_gen.mak
++++ b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/NVRAMStatistic/nvram_auto_gen.mak
+@@ -29,7 +29,7 @@
+     override PATH := tools/MinGW/bin:${PATH}
+ 	export $(PATH)
+ else
+-    GCC := "/usr/bin/gcc"
++    GCC := env PATH=/usr/bin:/bin /usr/bin/gcc -B/usr/bin
+     LINKER_SCRIPT := tools/NVRAMStatistic/src/nvram_auto_gen_linux.txt
+     MV := mv
+ endif
+@@ -76,15 +76,15 @@
+ NVM_GEN_OBJS += $(output_path)/fs_quota.o $(output_path)/fs_quota_entry_dump.o
+ QUOTA_SRC += fs_quota.o fs_quota_entry_dump.o
+ 
++
+ ifeq ($(strip $(LEVEL)), VENDOR) # vendor release
+-	NVM_OPTION =  -fshort-enums  -D "NVRAM_AUTO_GEN" -D "__VENDOR_RELEASE__"
++        NVM_OPTION =  -fshort-enums -D "NVRAM_AUTO_GEN" -D "__VENDOR_RELEASE__" 
+ else
+-	NVM_OPTION =  -fshort-enums  -D "NVRAM_AUTO_GEN" 
++        NVM_OPTION =  -fshort-enums -D "NVRAM_AUTO_GEN" 
+ endif
+-
+ NVM_INC = -I "tools/NVRAMStatistic/include" -I "service/nvram/include"
+ 
+-QUOTA_OPTION =  -D "BUILD_TIME_CHECK_GEN" -D "GEN_FOR_PC"
++QUOTA_OPTION =  -D "BUILD_TIME_CHECK_GEN"
+ QUOTA_INC = -I "custom/common/"
+ 
+ 
+diff --git a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/NVRAMStatistic/include/nvram_auto_gen.h b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/NVRAMStatistic/include/nvram_auto_gen.h
+index 1f009a3fc38a556eb30d06ab60526e09503f5e0b..dde6cd3b3fcab680bef6beed1a5dc02298066f1b 100644
+--- a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/NVRAMStatistic/include/nvram_auto_gen.h
++++ b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/tools/NVRAMStatistic/include/nvram_auto_gen.h
+@@ -263,4 +263,32 @@
+ #define NVRAM_AUTO_GEN_MAX_PATH_LEN 128
+ #define NVRAM_EXIT_CODE_ERROR 3
+ 
++
++/* ------------------------------------------------ */
++/* Host-side build protection for nvram_auto_gen    */
++/* ------------------------------------------------ */
++#ifdef NVRAM_AUTO_GEN
++
++/* These stubs prevent parsing errors when building
++   the PC-side nvram_auto_gen tool with modern GCC */
++
++#ifndef __packed
++#define __packed
++#endif
++
++#ifndef kal_uint8
++typedef unsigned char kal_uint8;
++#endif
++
++#ifndef kal_uint16
++typedef unsigned short kal_uint16;
++#endif
++
++#ifndef kal_uint32
++typedef unsigned int kal_uint32;
++#endif
++
++#endif /* NVRAM_AUTO_GEN */
++
++
+ #endif/*NVRAM_AUTO_GEN_H*/

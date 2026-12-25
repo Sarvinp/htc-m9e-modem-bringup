@@ -1,0 +1,32 @@
+SIM driver: end the status loop after 64 rounds
+
+A card can answer "more data" or "wrong length" (status words 61xx and 6Cxx), and the driver asks again. Nothing limited this
+loop: with a card that kept answering like that the modem hung. Now the driver gives up after 64 rounds and reports a failure.
+
+ driver/devdrv/usim/src/icc_switchControl_mtk_0.c  +7 -0
+
+diff --git a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/driver/devdrv/usim/src/icc_switchControl_mtk_0.c b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/driver/devdrv/usim/src/icc_switchControl_mtk_0.c
+index f36ef65612db57a9e67a50943413b93a32afa18a..ba25e61b6ed153d529c162f4eb636f465cc42c94 100644
+--- a/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/driver/devdrv/usim/src/icc_switchControl_mtk_0.c
++++ b/(FDD)MT6795.MOLY.LR9.W1423.MD.LWTG.MP.V24/driver/devdrv/usim/src/icc_switchControl_mtk_0.c
+@@ -4503,6 +4503,7 @@
+    kal_uint8 sim_get_resp_sim[] = {0xa0, 0xc0, 0x00, 0x00, 0x00 }; // 0xa0: SIM, 0x00: USIM
+ 	sim_status status, status_w = 0;
+ 	kal_uint32 rx_len,rx_buf_len;
++	kal_uint32 t0_guard = 0;	/* R39: cap T=0 status loop */
+ 	// sim_protocol_app_enum p = SimCard->app_proto;
+ 	Sim_Card *SimCard;
+ 
+@@ -4553,6 +4554,12 @@
+ 	warn = KAL_FALSE;
+ 	for(;;)
+ 	{
++		/* R39: unbounded loop hung MD on endless 61xx/6C cycling; cap it */
++		if(++t0_guard > 64) {
++			DRV_ICC_print(SIM_PRINT_L1SIM_CMD_TRC3, 0x00000039, t0_guard, case4, status_w, status);
++			status = SIM_SW_STATUS_FAIL;
++			return status;
++		}
+ 		if(error == KAL_TRUE){
+ 			DRV_ICC_print(SIM_PRINT_L1SIM_CMD_TRC3, 0x00000009, drv_get_current_time(), case4, status_w, status);
+ 			//sim_dump_fifo(hw_cb);

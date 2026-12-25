@@ -1,0 +1,13 @@
+# recordings of the phone hold personal data
+captures/
+logcat*.txt
+*.hd
+
+# firmware images do not belong here
+*.img
+*.bin
+*.elf
+*.map
+
+__pycache__/
+*.pyc
